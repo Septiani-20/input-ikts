@@ -157,6 +157,31 @@
       .copied-note { display: none; font-size: .88rem; font-weight: 700; color: var(--ok); margin-top: 10px; }
       .copied-note.show { display: block; }
 
+      .save-status { display: none; margin: 10px 0 0; font-size: .88rem; font-weight: 700; }
+      .save-status.show { display: block; }
+      .save-status.ok { color: var(--ok); }
+      .save-status.err { color: var(--bad); }
+      .save-status.pending { color: var(--ink-soft); font-weight: 600; }
+
+      .sync-bar {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        border: 1px solid var(--line); border-radius: 10px;
+        background: var(--surface-2); padding: 10px 12px; margin-bottom: 14px;
+        font-size: .85rem; color: var(--ink-soft);
+      }
+      .sync-bar .dot { width: 10px; height: 10px; border-radius: 999px; background: var(--ink-soft); flex: 0 0 auto; }
+      .sync-bar.live { background: var(--ok-soft); border-color: #a7e8c6; color: #14532d; }
+      .sync-bar.live .dot { background: var(--ok); }
+      .sync-bar.offline { background: var(--warn-soft); border-color: #e0a800; color: #6b4e00; }
+      .sync-bar.offline .dot { background: #e0a800; }
+      .sync-bar .sync-text { flex: 1 1 220px; }
+      .sync-bar .sync-text strong { color: inherit; }
+      .btn-reload {
+        flex: 0 0 auto; font: inherit; font-size: .82rem; font-weight: 700;
+        background: var(--surface); color: var(--ink); border: 1.5px solid var(--line);
+        border-radius: 8px; padding: 8px 12px; cursor: pointer; min-height: 2.75rem;
+      }
+
       .steps { margin: 0; padding-left: 20px; color: var(--ink-soft); font-size: .92rem; }
       .steps li { margin-bottom: 6px; }
       .steps li:last-child { margin-bottom: 0; }
@@ -243,7 +268,7 @@
         <ol class="steps">
           <li>Pilih <strong>tanggal</strong> dan <strong>toko</strong> kamu.</li>
           <li>Isi <strong>Total</strong> (total struk SAPA) dan <strong>Ontime</strong> (struk yang terkirim tepat waktu). Jumlah late dan persentase dihitung otomatis.</li>
-          <li>Tekan <strong>Tambah ke Laporan</strong>, lalu <strong>Salin Laporan</strong> atau kirim lewat WhatsApp.</li>
+          <li>Tekan <strong>Tambah ke Laporan</strong> — data tersimpan otomatis ke database dan langsung terlihat di monitor semua orang. Setelah itu bisa <strong>Salin Laporan</strong> atau kirim lewat WhatsApp.</li>
           <li>Lihat <strong>Monitor progress</strong> di bawah untuk membandingkan performa tokomu dengan toko dan AC lain.</li>
         </ol>
       </section>
@@ -289,6 +314,7 @@
         <p class="error-msg" id="f-error" role="alert"></p>
 
         <button type="button" class="btn btn-primary" id="btn-add">+ Tambah ke Laporan</button>
+        <p class="save-status" id="save-status" role="status" aria-live="polite"></p>
       </section>
 
       <section class="card" aria-labelledby="h-list">
@@ -312,13 +338,18 @@
       <section class="card" aria-labelledby="h-monitor">
         <h2 id="h-monitor">Monitor progress toko &amp; AC</h2>
         <p class="sub" id="monitor-sub">Progress semua toko SAPA Area AUL untuk tanggal yang dipilih.</p>
+        <div class="sync-bar" id="sync-bar">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="sync-text" id="sync-text">Memuat data terbaru dari database…</span>
+          <button type="button" class="btn-reload" id="btn-reload">Muat ulang data</button>
+        </div>
         <div class="am-panel" id="am-panel"></div>
         <div class="area-strip" id="area-strip"></div>
         <div id="ac-blocks"></div>
       </section>
 
       <footer class="page-foot">
-        Gerbang monitoring IKTS: ontime ≥ 98%. Halaman ini hanya membuat format laporan — angka resmi tetap dari data dashboard.
+        Gerbang monitoring IKTS: ontime ≥ 98%. Data yang disimpan masuk ke database bersama dan terlihat oleh semua yang membuka halaman ini.
       </footer>
     </div>
 
@@ -354,9 +385,14 @@
       var MONTHS_ID = ["JANUARI","FEBRUARI","MARET","APRIL","MEI","JUNI","JULI","AGUSTUS","SEPTEMBER","OKTOBER","NOVEMBER","DESEMBER"];
       var MONTHS_SHORT = ["JAN","FEB","MAR","APR","MEI","JUN","JUL","AGU","SEP","OKT","NOV","DES"];
 
-      // Data awal: rekap malam 01 Des 2026 — toko yang sudah ada angkanya,
-      // sebagai gambaran cara monitor terbaca. Bisa dihapus/diubah dari daftar di atas.
-      var entries = [
+      // Database bersama (Google Sheet lewat Apps Script): semua input tersimpan
+      // di sini dan terlihat oleh semua orang yang membuka halaman ini.
+      var API_URL = "https://script.google.com/macros/s/AKfycby7g91QKkR3E7kSL4QRVJejRioCdHNwNm3mMG8ktw5TPdkgYYUD20tllPfS_g2EyfeJSg/exec";
+
+      // Data cadangan: rekap malam 01 Des 2026 (10 toko). Ditampilkan hanya kalau
+      // database tidak bisa dijangkau, sebagai data tersimpan terakhir.
+      var FALLBACK_DATE = "2026-12-01";
+      var FALLBACK_ENTRIES = [
         { code: "W785", short: "DSBR", ac: "Roga", total: 482, ontime: 432 },
         { code: "W858", short: "DSRG", ac: "Hari Yanto", total: 342, ontime: 291 },
         { code: "W837", short: "DSCA", ac: "Agung", total: 464, ontime: 315 },
@@ -368,6 +404,19 @@
         { code: "W365", short: "PIKA", ac: "Firmansyah", total: 52, ontime: 45 },
         { code: "W076", short: "AYAHANDA", ac: "Else", total: 154, ontime: 97 }
       ];
+
+      function copyEntries(list) {
+        return list.map(function (e) {
+          return { code: e.code, short: e.short, ac: e.ac, total: e.total, ontime: e.ontime };
+        });
+      }
+
+      // Data yang sedang tampil untuk tanggal terpilih. Mula-mula diisi data
+      // cadangan, lalu diganti data database begitu berhasil dimuat.
+      var entries = copyEntries(FALLBACK_ENTRIES);
+      var liveMode = false;              // true setelah data database berhasil dimuat
+      var sessionByDate = {};            // salinan sesi per tanggal (untuk mode offline)
+      sessionByDate[FALLBACK_DATE] = copyEntries(FALLBACK_ENTRIES);
 
       var elDate = document.getElementById("f-date");
       var elStore = document.getElementById("f-store");
@@ -384,6 +433,10 @@
       var elReport = document.getElementById("report-text");
       var elCopied = document.getElementById("copied-note");
       var elWa = document.getElementById("btn-wa");
+      var elSaveStatus = document.getElementById("save-status");
+      var elSyncBar = document.getElementById("sync-bar");
+      var elSyncText = document.getElementById("sync-text");
+      var elBtnAdd = document.getElementById("btn-add");
 
       // Isi dropdown toko, dikelompokkan per AC.
       AC_ORDER.forEach(function (ac) {
@@ -415,6 +468,103 @@
         var pct = total > 0 ? (ontime / total) * 100 : 0;
         var allowTotal = Math.floor(total * 0.02); // jatah late 2%
         return { late: late, pct: pct, allowLeft: allowTotal - late, pass: pct >= GATE };
+      }
+
+      // ---- Sambungan database (Google Sheet) ----
+      function storeByCode(code) {
+        var found = null;
+        STORES.forEach(function (s) { if (s.code === code) found = s; });
+        return found;
+      }
+      function currentDateStr() {
+        return elDate.value || FALLBACK_DATE;
+      }
+      function setSyncBar(mode, html) {
+        elSyncBar.className = "sync-bar" + (mode ? " " + mode : "");
+        elSyncText.innerHTML = html;
+      }
+      function setSaveStatus(kind, text) {
+        if (!text) {
+          elSaveStatus.className = "save-status";
+          elSaveStatus.textContent = "";
+          return;
+        }
+        elSaveStatus.className = "save-status show " + kind;
+        elSaveStatus.textContent = text;
+      }
+      // Ambil JSON dari API dengan batas waktu, supaya halaman tidak menggantung.
+      function apiGet(url) {
+        var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+        var timer = null;
+        var opts = { method: "GET", cache: "no-store" };
+        if (ctrl) {
+          opts.signal = ctrl.signal;
+          timer = setTimeout(function () { ctrl.abort(); }, 15000);
+        }
+        return fetch(url, opts).then(function (res) {
+          if (timer) clearTimeout(timer);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        }, function (err) {
+          if (timer) clearTimeout(timer);
+          throw err;
+        });
+      }
+      // Ubah daftar dari API menjadi format entries untuk satu tanggal.
+      function mapApiEntries(apiEntries, dateStr) {
+        var out = [];
+        (apiEntries || []).forEach(function (row) {
+          if (!row || row.tanggal !== dateStr) return;
+          var store = storeByCode(row.kode);
+          if (!store) return;
+          var total = parseNum(row.total);
+          var ontime = parseNum(row.ontime);
+          if (total === null || ontime === null) return;
+          out.push({ code: store.code, short: store.short, ac: store.ac, total: total, ontime: ontime });
+        });
+        return out;
+      }
+      // Muat entries tanggal terpilih dari database. Berhasil: monitor memakai
+      // data database. Gagal: tampilkan data tersimpan terakhir / data sesi ini.
+      function loadFromApi() {
+        var dateStr = currentDateStr();
+        setSyncBar("", "Memuat data terbaru dari database…");
+        return apiGet(API_URL).then(function (data) {
+          if (!data || data.ok !== true || !Array.isArray(data.entries)) throw new Error("bad response");
+          entries = mapApiEntries(data.entries, dateStr);
+          sessionByDate[dateStr] = copyEntries(entries);
+          liveMode = true;
+          var now = new Date();
+          var hh = String(now.getHours()).padStart(2, "0");
+          var mm = String(now.getMinutes()).padStart(2, "0");
+          setSyncBar("live", "<strong>Live</strong> — data dari database bersama, terakhir dimuat " + hh + "." + mm + ". Input toko lain akan muncul di sini setiap halaman dibuka atau dimuat ulang.");
+          render();
+          return true;
+        }).catch(function () {
+          liveMode = false;
+          if (sessionByDate[dateStr]) {
+            entries = copyEntries(sessionByDate[dateStr]);
+          } else if (dateStr === FALLBACK_DATE) {
+            entries = copyEntries(FALLBACK_ENTRIES);
+          } else {
+            entries = [];
+          }
+          setSyncBar("offline", "<strong>Menampilkan data tersimpan terakhir.</strong> Koneksi ke database sedang tidak terjangkau — input baru tetap masuk rekap di sesi ini saja dan belum tersimpan untuk semua orang. Coba tombol Muat ulang data.");
+          render();
+          return false;
+        });
+      }
+      // Simpan satu toko ke database, lalu muat ulang data tanggal itu.
+      function saveToApi(dateStr, rec) {
+        var url = API_URL + "?action=save"
+          + "&tanggal=" + encodeURIComponent(dateStr)
+          + "&kode=" + encodeURIComponent(rec.code)
+          + "&total=" + encodeURIComponent(rec.total)
+          + "&ontime=" + encodeURIComponent(rec.ontime);
+        return apiGet(url).then(function (data) {
+          if (!data || data.ok !== true) throw new Error("save failed");
+          return loadFromApi();
+        });
       }
 
       function currentError() {
@@ -686,6 +836,7 @@
           del.textContent = "×";
           del.addEventListener("click", function () {
             entries.splice(idx, 1);
+            sessionByDate[currentDateStr()] = copyEntries(entries);
             render();
           });
           li.appendChild(main); li.appendChild(pct); li.appendChild(del);
@@ -700,7 +851,7 @@
         elCopied.classList.remove("show");
       }
 
-      document.getElementById("btn-add").addEventListener("click", function () {
+      elBtnAdd.addEventListener("click", function () {
         var err = currentError();
         if (err) {
           elError.textContent = err;
@@ -711,14 +862,32 @@
         var store = STORES.filter(function (s) { return s.code === elStore.value; })[0];
         var total = parseNum(elTotal.value);
         var ontime = parseNum(elOntime.value);
+        var dateStr = currentDateStr();
         var existing = -1;
         entries.forEach(function (e, i) { if (e.code === store.code) existing = i; });
         var rec = { code: store.code, short: store.short, ac: store.ac, total: total, ontime: ontime };
+        // Langsung tampilkan di rekap & monitor sesi ini, lalu simpan ke database.
         if (existing >= 0) entries[existing] = rec; else entries.push(rec);
+        sessionByDate[dateStr] = copyEntries(entries);
         elTotal.value = "";
         elOntime.value = "";
         render();
         elStore.focus();
+        elBtnAdd.disabled = true;
+        setSaveStatus("pending", "Menyimpan " + rec.short + " ke database…");
+        saveToApi(dateStr, rec).then(function (loaded) {
+          elBtnAdd.disabled = false;
+          if (loaded) {
+            setSaveStatus("ok", "✓ Tersimpan — " + rec.short + " sudah masuk database dan terlihat oleh semua orang.");
+          } else {
+            setSaveStatus("err", rec.short + " belum tersimpan ke database (koneksi gagal), tapi sudah masuk rekap di sesi ini. Cek koneksi lalu input ulang toko yang sama untuk menyimpan.");
+            setSyncBar("offline", "<strong>Menampilkan data tersimpan terakhir.</strong> Koneksi ke database sedang tidak terjangkau — input baru tetap masuk rekap di sesi ini saja dan belum tersimpan untuk semua orang. Coba tombol Muat ulang data.");
+          }
+        }, function () {
+          elBtnAdd.disabled = false;
+          setSaveStatus("err", rec.short + " belum tersimpan ke database (koneksi gagal), tapi sudah masuk rekap di sesi ini. Cek koneksi lalu input ulang toko yang sama untuk menyimpan.");
+          setSyncBar("offline", "<strong>Menampilkan data tersimpan terakhir.</strong> Koneksi ke database sedang tidak terjangkau — input baru tetap masuk rekap di sesi ini saja dan belum tersimpan untuk semua orang. Coba tombol Muat ulang data.");
+        });
       });
 
       document.getElementById("btn-copy").addEventListener("click", function () {
@@ -750,9 +919,18 @@
         el.addEventListener("input", function () { elError.classList.remove("show"); refreshCalc(); });
       });
       elStore.addEventListener("change", function () { elError.classList.remove("show"); });
-      elDate.addEventListener("change", render);
+      elDate.addEventListener("change", function () {
+        setSaveStatus("", "");
+        loadFromApi();
+      });
+      document.getElementById("btn-reload").addEventListener("click", function () {
+        loadFromApi();
+      });
 
       render();
+      // Ambil data terbaru dari database untuk tanggal terpilih; kalau gagal,
+      // data cadangan di atas tetap tampil sebagai data tersimpan terakhir.
+      loadFromApi();
     </script>
   </body>
 </html>
