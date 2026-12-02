@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>Input Laporan SAPA — IKTS Area AUL</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.75rem; }
+
+      :root {
+        --bg: #eef4fa;
+        --surface: #ffffff;
+        --surface-2: #e3edf6;
+        --ink: #132233;
+        --ink-soft: #50657c;
+        --line: #cfdeec;
+        --accent: #d90429;
+        --accent-ink: #ffffff;
+        --accent-soft: #ffe1e7;
+        --ok: #0a8a4d;
+        --ok-soft: #d7f5e4;
+        --bad: #d92b1f;
+        --bad-soft: #ffe3de;
+        --warn: #9a6a00;
+        --warn-soft: #fff1c2;
+        --miss: #b45309;
+        --miss-strong: #ea580c;
+        --miss-bg: #fff7e0;
+        --miss-bg-strong: #ffedb5;
+        --am-bg: #132233;
+        --am-ink: #ffffff;
+        --am-soft: #b9c9da;
+        --mono-bg: #f0f9ec;
+        --mono-ink: #1d3320;
+        --radius: 14px;
+        --shadow: 0 1px 2px rgba(19,34,51,.05), 0 10px 28px -12px rgba(19,34,51,.16);
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+        line-height: 1.5;
+      }
+      .wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 56px; }
+
+      header.page-head { margin-bottom: 20px; }
+      header.page-head h1 {
+        font-size: 1.55rem; line-height: 1.2; margin: 0 0 6px;
+        letter-spacing: -.01em; font-weight: 800;
+      }
+      header.page-head p { margin: 0; color: var(--ink-soft); font-size: .95rem; }
+      .head-rule { height: 4px; width: 56px; background: var(--accent); border-radius: 2px; margin-bottom: 14px; }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 18px 16px;
+        margin-bottom: 16px;
+      }
+      .card h2 { font-size: 1.05rem; margin: 0 0 4px; font-weight: 700; }
+      .card .sub { color: var(--ink-soft); font-size: .88rem; margin: 0 0 14px; }
+
+      label.field { display: block; margin-bottom: 14px; }
+      label.field > span {
+        display: block; font-size: .82rem; font-weight: 700;
+        letter-spacing: .02em; margin-bottom: 6px;
+      }
+      select, input[type="number"], input[type="date"] {
+        width: 100%;
+        font: inherit; font-size: 1rem;
+        padding: 10px 12px;
+        border: 1.5px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+        color: var(--ink);
+      }
+      select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+      input[type="number"] { font-variant-numeric: tabular-nums; }
+      .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .two-col label.field { margin-bottom: 0; }
+      @media (max-width: 380px) { .two-col { grid-template-columns: 1fr; } .two-col label.field { margin-bottom: 14px; } }
+
+      .calc-strip {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+        margin-top: 16px;
+      }
+      .calc-cell {
+        background: var(--surface-2); border-radius: 10px; padding: 10px 8px; text-align: center;
+      }
+      .calc-cell .v { font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+      .calc-cell .k { font-size: .72rem; color: var(--ink-soft); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-top: 2px; }
+
+      .badge {
+        display: inline-block; padding: 4px 12px; border-radius: 999px;
+        font-size: .82rem; font-weight: 800; letter-spacing: .02em;
+      }
+      .badge.ok { background: var(--ok-soft); color: var(--ok); }
+      .badge.bad { background: var(--bad-soft); color: var(--bad); }
+      .badge.none { background: var(--surface-2); color: var(--ink-soft); }
+      .status-row { margin-top: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .status-note { font-size: .86rem; color: var(--ink-soft); }
+
+      .error-msg {
+        display: none; margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+        background: var(--bad-soft); color: var(--bad); font-size: .9rem; font-weight: 600;
+      }
+      .error-msg.show { display: block; }
+
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        font: inherit; font-weight: 700; font-size: .95rem;
+        border-radius: 10px; border: 1.5px solid transparent;
+        padding: 10px 18px; cursor: pointer; text-decoration: none;
+        min-height: 2.75rem;
+      }
+      .btn-primary { background: var(--accent); color: var(--accent-ink); width: 100%; margin-top: 16px; }
+      .btn-primary:active { filter: brightness(.92); }
+      .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+      .btn-wa { background: #1faa55; color: #fff; }
+      .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+      .btn-row .btn { flex: 1 1 150px; }
+
+      .entry-list { list-style: none; margin: 0; padding: 0; }
+      .entry-item {
+        display: flex; align-items: center; gap: 10px;
+        padding: 10px 0; border-bottom: 1px solid var(--line);
+      }
+      .entry-item:last-child { border-bottom: none; }
+      .entry-main { flex: 1 1 auto; min-width: 0; }
+      .entry-main .t { font-weight: 700; font-size: .95rem; }
+      .entry-main .d { font-size: .83rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+      .entry-pct { font-weight: 800; font-variant-numeric: tabular-nums; font-size: 1rem; white-space: nowrap; }
+      .entry-pct.ok { color: var(--ok); } .entry-pct.bad { color: var(--bad); }
+      .entry-del {
+        flex: 0 0 auto; width: 44px; height: 44px; border-radius: 10px;
+        border: 1px solid var(--line); background: transparent; color: var(--bad);
+        font-size: 1.15rem; cursor: pointer; line-height: 1;
+      }
+      .empty-note { color: var(--ink-soft); font-size: .9rem; margin: 4px 0 0; }
+
+      .report-box {
+        background: var(--mono-bg); color: var(--mono-ink);
+        border: 1px solid var(--line);
+        border-radius: 12px; padding: 16px 14px;
+        font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+        font-size: .86rem; line-height: 1.65;
+        white-space: pre-wrap; word-break: break-word;
+        margin: 0;
+      }
+      .copied-note { display: none; font-size: .88rem; font-weight: 700; color: var(--ok); margin-top: 10px; }
+      .copied-note.show { display: block; }
+
+      .steps { margin: 0; padding-left: 20px; color: var(--ink-soft); font-size: .92rem; }
+      .steps li { margin-bottom: 6px; }
+      .steps li:last-child { margin-bottom: 0; }
+      .steps strong { color: var(--ink); }
+
+      .area-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+      @media (max-width: 480px) { .area-strip { grid-template-columns: repeat(2, 1fr); } }
+      .stat-cell { background: var(--surface-2); border-radius: 10px; padding: 10px 8px; text-align: center; }
+      .stat-cell .v { font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+      .stat-cell .k { font-size: .7rem; color: var(--ink-soft); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-top: 2px; }
+
+      .ac-block { border: 1px solid var(--line); border-radius: 12px; padding: 14px 12px; margin-bottom: 12px; }
+      .ac-block:last-child { margin-bottom: 0; }
+      .ac-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .ac-head .ac-name { font-weight: 800; font-size: .98rem; }
+      .ac-head .ac-meta { font-size: .83rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+      .ac-head .spacer { flex: 1 1 auto; }
+      .bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 10px 0 4px; }
+      .bar > i { display: block; height: 100%; border-radius: 999px; background: var(--bad); }
+      .bar > i.ok { background: var(--ok); }
+      .store-rows { list-style: none; margin: 0; padding: 0; }
+      .store-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+      .store-row:first-child { margin-top: 6px; }
+      .store-row .s-main { flex: 1 1 auto; min-width: 0; }
+      .store-row .s-name { font-weight: 700; font-size: .92rem; }
+      .store-row .s-det { font-size: .8rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+      .store-row .s-pct { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .store-row .s-pct.ok { color: var(--ok); } .store-row .s-pct.bad { color: var(--bad); }
+      .store-row.pending { background: var(--miss-bg); border-radius: 8px; padding-left: 8px; padding-right: 8px; }
+      .store-row.pending .s-name { color: var(--miss); }
+      .store-row.pending .s-det { color: var(--miss); opacity: .85; }
+      .mini-badge { font-size: .72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+      .mini-badge.ok { background: var(--ok-soft); color: var(--ok); }
+      .mini-badge.bad { background: var(--bad-soft); color: var(--bad); }
+      .mini-badge.none { background: #ffcf3f; color: #6b4e00; border: 1px solid #e0a800; }
+
+      /* AC yang masih ada toko belum input: blok diberi warna peringatan mencolok */
+      .ac-block.missing { border: 2px solid #e0a800; background: var(--miss-bg); }
+      .ac-block.all-missing { border: 2px solid var(--miss-strong); background: var(--miss-bg-strong); }
+      .miss-pill {
+        background: var(--miss-strong); color: #fff;
+        font-size: .72rem; font-weight: 800; letter-spacing: .02em;
+        padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+      }
+
+      /* Panel total AM AUL */
+      .am-panel {
+        background: var(--am-bg); color: var(--am-ink);
+        border-radius: 12px; padding: 16px 14px; margin-bottom: 14px;
+      }
+      .am-panel .am-title { font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--am-soft); margin: 0 0 2px; }
+      .am-panel .am-name { font-size: 1.05rem; font-weight: 800; margin: 0 0 10px; }
+      .am-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .am-pct { font-size: 2.1rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+      .am-pct.ok { color: #4ade80; } .am-pct.bad { color: #fda4af; }
+      .am-badge { font-size: .8rem; font-weight: 800; padding: 5px 12px; border-radius: 999px; }
+      .am-badge.ok { background: var(--ok-soft); color: var(--ok); }
+      .am-badge.bad { background: var(--bad-soft); color: var(--bad); }
+      .am-badge.none { background: #ffcf3f; color: #6b4e00; }
+      .am-bar { height: 10px; background: rgba(255,255,255,.18); border-radius: 999px; overflow: hidden; margin: 12px 0 12px; }
+      .am-bar > i { display: block; height: 100%; border-radius: 999px; background: #fda4af; }
+      .am-bar > i.ok { background: #4ade80; }
+      .am-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+      @media (max-width: 480px) { .am-stats { grid-template-columns: repeat(2, 1fr); } }
+      .am-stat { background: rgba(255,255,255,.08); border-radius: 8px; padding: 8px 6px; text-align: center; }
+      .am-stat .v { font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+      .am-stat .k { font-size: .66rem; color: var(--am-soft); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-top: 2px; }
+      .am-note { font-size: .85rem; color: var(--am-soft); margin: 10px 0 0; }
+      .am-note strong { color: #ffcf3f; }
+
+      footer.page-foot { color: var(--ink-soft); font-size: .82rem; text-align: center; margin-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="page-head">
+        <div class="head-rule"></div>
+        <h1>Input Laporan SAPA Harian</h1>
+        <p>Untuk personil toko SAPA Area AUL. Isi <strong>Total</strong> dan <strong>Ontime</strong> tokomu hari ini — laporan siap kirim langsung jadi di bawah.</p>
+      </header>
+
+      <section class="card" aria-labelledby="h-cara">
+        <h2 id="h-cara">Cara pakai</h2>
+        <ol class="steps">
+          <li>Pilih <strong>tanggal</strong> dan <strong>toko</strong> kamu.</li>
+          <li>Isi <strong>Total</strong> (total struk SAPA) dan <strong>Ontime</strong> (struk yang terkirim tepat waktu). Jumlah late dan persentase dihitung otomatis.</li>
+          <li>Tekan <strong>Tambah ke Laporan</strong>, lalu <strong>Salin Laporan</strong> atau kirim lewat WhatsApp.</li>
+          <li>Lihat <strong>Monitor progress</strong> di bawah untuk membandingkan performa tokomu dengan toko dan AC lain.</li>
+        </ol>
+      </section>
+
+      <section class="card" aria-labelledby="h-form">
+        <h2 id="h-form">Isi data toko</h2>
+        <p class="sub">Satu toko sekali isi. Kalau pegang lebih dari satu toko, tambahkan satu per satu.</p>
+
+        <label class="field">
+          <span>Tanggal laporan</span>
+          <input type="date" id="f-date" />
+        </label>
+
+        <label class="field">
+          <span>Toko</span>
+          <select id="f-store">
+            <option value="">— Pilih toko —</option>
+          </select>
+        </label>
+
+        <div class="two-col">
+          <label class="field">
+            <span>Total (struk SAPA)</span>
+            <input type="number" id="f-total" inputmode="numeric" min="0" step="1" placeholder="cth. 113" />
+          </label>
+          <label class="field">
+            <span>Ontime (terkirim tepat waktu)</span>
+            <input type="number" id="f-ontime" inputmode="numeric" min="0" step="1" placeholder="cth. 108" />
+          </label>
+        </div>
+
+        <div class="calc-strip" aria-live="polite">
+          <div class="calc-cell"><div class="v" id="c-late">–</div><div class="k">Late</div></div>
+          <div class="calc-cell"><div class="v" id="c-pct">–</div><div class="k">% Ontime</div></div>
+          <div class="calc-cell"><div class="v" id="c-allow">–</div><div class="k">Sisa jatah late</div></div>
+        </div>
+
+        <div class="status-row">
+          <span class="badge none" id="c-badge">Belum dihitung</span>
+          <span class="status-note" id="c-note">Patokan lulus: ontime ≥ 98%.</span>
+        </div>
+
+        <p class="error-msg" id="f-error" role="alert"></p>
+
+        <button type="button" class="btn btn-primary" id="btn-add">+ Tambah ke Laporan</button>
+      </section>
+
+      <section class="card" aria-labelledby="h-list">
+        <h2 id="h-list">Isi laporan</h2>
+        <p class="sub" id="list-sub">Toko yang sudah ditambahkan untuk tanggal ini.</p>
+        <ul class="entry-list" id="entry-list"></ul>
+        <p class="empty-note" id="list-empty">Belum ada toko ditambahkan.</p>
+      </section>
+
+      <section class="card" aria-labelledby="h-report">
+        <h2 id="h-report">Format laporan siap kirim</h2>
+        <p class="sub">Teks di bawah mengikuti format rekap malam toko SAPA. Salin lalu kirim ke AC kamu.</p>
+        <pre class="report-box" id="report-text">Belum ada data — tambahkan toko dulu di atas.</pre>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btn-copy" style="margin-top:0">Salin Laporan</button>
+          <a class="btn btn-wa" id="btn-wa" href="#" target="_blank" rel="noopener">Kirim via WhatsApp</a>
+        </div>
+        <p class="copied-note" id="copied-note">Laporan tersalin — tinggal tempel (paste) di WhatsApp.</p>
+      </section>
+
+      <section class="card" aria-labelledby="h-monitor">
+        <h2 id="h-monitor">Monitor progress toko &amp; AC</h2>
+        <p class="sub" id="monitor-sub">Progress semua toko SAPA Area AUL untuk tanggal yang dipilih.</p>
+        <div class="am-panel" id="am-panel"></div>
+        <div class="area-strip" id="area-strip"></div>
+        <div id="ac-blocks"></div>
+      </section>
+
+      <footer class="page-foot">
+        Gerbang monitoring IKTS: ontime ≥ 98%. Halaman ini hanya membuat format laporan — angka resmi tetap dari data dashboard.
+      </footer>
+    </div>
+
+    <script>
+      // Daftar toko SAPA Area AUL (AM Andi Rusli), dikelompokkan per AC.
+      var AC_ORDER = ["Roga", "Hari Yanto", "Agung", "Firmansyah", "Else", "Septiani", "Oki"];
+      var AC_LABEL = {
+        "Roga": "AC ROGA",
+        "Hari Yanto": "AC HARIYANTO",
+        "Agung": "AC AGUNG",
+        "Firmansyah": "AC FIRMAN",
+        "Else": "AC ELSE",
+        "Septiani": "AC SEPTI",
+        "Oki": "AC OKI"
+      };
+      var STORES = [
+        { code: "W785", short: "DSBR", name: "W785 — DSBR", ac: "Roga" },
+        { code: "W858", short: "DSRG", name: "W858 — DSRG", ac: "Hari Yanto" },
+        { code: "W837", short: "DSCA", name: "W837 — DSCA", ac: "Agung" },
+        { code: "W395", short: "CTRA", name: "W395 — Cinta Rakyat (CTRA)", ac: "Agung" },
+        { code: "W071", short: "MREL", name: "W071 — MREL", ac: "Firmansyah" },
+        { code: "W190", short: "KLRY", name: "W190 — KLRY", ac: "Firmansyah" },
+        { code: "W365", short: "PIKA", name: "W365 — PIKA", ac: "Firmansyah" },
+        { code: "W875", short: "PAPR", name: "W875 — PAPR", ac: "Firmansyah" },
+        { code: "W076", short: "AYAHANDA", name: "W076 — Ayahanda", ac: "Else" },
+        { code: "W015", short: "MBKS", name: "W015 — MBKS", ac: "Septiani" },
+        { code: "W042", short: "UBKS", name: "W042 — UBKS", ac: "Septiani" },
+        { code: "W561", short: "DSKL", name: "W561 — DSKL", ac: "Septiani" },
+        { code: "W562", short: "BDRS", name: "W562 — BDRS", ac: "Oki" }
+      ];
+      var GATE = 98; // gerbang monitoring: ontime >= 98%
+
+      var MONTHS_ID = ["JANUARI","FEBRUARI","MARET","APRIL","MEI","JUNI","JULI","AGUSTUS","SEPTEMBER","OKTOBER","NOVEMBER","DESEMBER"];
+      var MONTHS_SHORT = ["JAN","FEB","MAR","APR","MEI","JUN","JUL","AGU","SEP","OKT","NOV","DES"];
+
+      // Data awal: rekap malam 01 Des 2026 — toko yang sudah ada angkanya,
+      // sebagai gambaran cara monitor terbaca. Bisa dihapus/diubah dari daftar di atas.
+      var entries = [
+        { code: "W785", short: "DSBR", ac: "Roga", total: 482, ontime: 432 },
+        { code: "W858", short: "DSRG", ac: "Hari Yanto", total: 342, ontime: 291 },
+        { code: "W837", short: "DSCA", ac: "Agung", total: 464, ontime: 315 },
+        { code: "W042", short: "UBKS", ac: "Septiani", total: 87, ontime: 86 },
+        { code: "W015", short: "MBKS", ac: "Septiani", total: 113, ontime: 108 },
+        { code: "W561", short: "DSKL", ac: "Septiani", total: 69, ontime: 68 },
+        { code: "W562", short: "BDRS", ac: "Oki", total: 65, ontime: 64 }
+      ];
+
+      var elDate = document.getElementById("f-date");
+      var elStore = document.getElementById("f-store");
+      var elTotal = document.getElementById("f-total");
+      var elOntime = document.getElementById("f-ontime");
+      var elError = document.getElementById("f-error");
+      var elLate = document.getElementById("c-late");
+      var elPct = document.getElementById("c-pct");
+      var elAllow = document.getElementById("c-allow");
+      var elBadge = document.getElementById("c-badge");
+      var elNote = document.getElementById("c-note");
+      var elList = document.getElementById("entry-list");
+      var elListEmpty = document.getElementById("list-empty");
+      var elReport = document.getElementById("report-text");
+      var elCopied = document.getElementById("copied-note");
+      var elWa = document.getElementById("btn-wa");
+
+      // Isi dropdown toko, dikelompokkan per AC.
+      AC_ORDER.forEach(function (ac) {
+        var group = document.createElement("optgroup");
+        group.label = AC_LABEL[ac];
+        STORES.filter(function (s) { return s.ac === ac; }).forEach(function (s) {
+          var opt = document.createElement("option");
+          opt.value = s.code;
+          opt.textContent = s.name;
+          group.appendChild(opt);
+        });
+        elStore.appendChild(group);
+      });
+
+      // Tanggal default: 01 Des 2026, mengikuti data awal di bawah.
+      elDate.value = "2026-12-01";
+
+      function parseNum(v) {
+        if (v === "" || v === null || v === undefined) return null;
+        var n = Number(v);
+        if (!isFinite(n)) return null;
+        return n;
+      }
+      function fmtPct(x) {
+        return x.toFixed(2).replace(".", ",") + "%";
+      }
+      function calc(total, ontime) {
+        var late = total - ontime;
+        var pct = total > 0 ? (ontime / total) * 100 : 0;
+        var allowTotal = Math.floor(total * 0.02); // jatah late 2%
+        return { late: late, pct: pct, allowLeft: allowTotal - late, pass: pct >= GATE };
+      }
+
+      function currentError() {
+        var store = elStore.value;
+        var total = parseNum(elTotal.value);
+        var ontime = parseNum(elOntime.value);
+        if (!store) return "Pilih toko dulu ya.";
+        if (total === null || ontime === null) return "Isi Total dan Ontime dulu ya.";
+        if (total < 0 || ontime < 0) return "Angka tidak boleh minus.";
+        if (Math.floor(total) !== total || Math.floor(ontime) !== ontime) return "Isi dengan angka bulat (QTY).";
+        if (total === 0) return "Total tidak boleh 0.";
+        if (ontime > total) return "Ontime tidak boleh lebih besar dari Total.";
+        return "";
+      }
+
+      function refreshCalc() {
+        var total = parseNum(elTotal.value);
+        var ontime = parseNum(elOntime.value);
+        var err = "";
+        if (total !== null && ontime !== null) {
+          if (ontime > total) err = "Ontime tidak boleh lebih besar dari Total.";
+          else if (total === 0) err = "Total tidak boleh 0.";
+          else if (total < 0 || ontime < 0) err = "Angka tidak boleh minus.";
+        }
+        if (err || total === null || ontime === null || total <= 0) {
+          elLate.textContent = "–"; elPct.textContent = "–"; elAllow.textContent = "–";
+          elBadge.className = "badge none";
+          elBadge.textContent = err ? "Cek isian" : "Belum dihitung";
+          elNote.textContent = err ? err : "Patokan lulus: ontime ≥ 98%.";
+          return;
+        }
+        var r = calc(total, ontime);
+        elLate.textContent = r.late;
+        elPct.textContent = fmtPct(r.pct);
+        elAllow.textContent = r.allowLeft >= 0 ? r.allowLeft : "0 (jebol " + Math.abs(r.allowLeft) + ")";
+        elBadge.className = "badge " + (r.pass ? "ok" : "bad");
+        elBadge.textContent = r.pass ? "LULUS" : "BELUM LULUS";
+        elNote.textContent = r.pass
+          ? "Sudah melewati gerbang 98%."
+          : "Di bawah gerbang 98% — late " + r.late + " dari jatah " + Math.floor(total * 0.02) + ".";
+      }
+
+      function reportDateParts() {
+        var d = elDate.value ? new Date(elDate.value + "T00:00:00") : new Date();
+        return {
+          day: String(d.getDate()).padStart(2, "0"),
+          monthShort: MONTHS_SHORT[d.getMonth()],
+          monthLong: MONTHS_ID[d.getMonth()],
+          year: d.getFullYear()
+        };
+      }
+
+      function buildReport() {
+        if (!entries.length) return "";
+        var p = reportDateParts();
+        var lines = [];
+        lines.push("*Rekap Toko Kirim Proses Malam Toko SAPA*");
+        lines.push("");
+        lines.push("*" + p.day + " " + p.monthShort + " " + p.year + "*");
+        AC_ORDER.forEach(function (ac) {
+          var group = entries.filter(function (e) { return e.ac === ac; });
+          if (!group.length) return;
+          lines.push("");
+          lines.push("# *" + AC_LABEL[ac] + "*");
+          group.forEach(function (e, i) {
+            var r = calc(e.total, e.ontime);
+            var pctWhole = Math.round(r.pct);
+            lines.push((i + 1) + ". " + e.short + "/" + e.total + "/" + e.ontime + "/" + pctWhole + "%" + (r.pass ? "✅" : "❌"));
+          });
+        });
+        lines.push("");
+        lines.push("Terima kasih");
+        lines.push("🙏");
+        return lines.join("\n");
+      }
+
+      function renderMonitor() {
+        var p = reportDateParts();
+        document.getElementById("monitor-sub").textContent =
+          "Progress semua toko SAPA Area AUL — " + p.day + " " + p.monthLong + " " + p.year +
+          ". Angka mengikuti isi laporan di atas: tambah atau ubah data, monitor ikut berubah.";
+
+        // Strip total area
+        var aTotal = 0, aOntime = 0, reported = 0, passed = 0;
+        entries.forEach(function (e) {
+          aTotal += e.total; aOntime += e.ontime; reported++;
+          if (calc(e.total, e.ontime).pass) passed++;
+        });
+
+        // Panel Total AM AUL (gabungan semua AC di bawah AM Andi Rusli)
+        var amPanel = document.getElementById("am-panel");
+        amPanel.innerHTML = "";
+        var amTitle = document.createElement("p"); amTitle.className = "am-title"; amTitle.textContent = "Total AM AUL";
+        var amName = document.createElement("p"); amName.className = "am-name"; amName.textContent = "AM Andi Rusli — gabungan 7 AC";
+        amPanel.appendChild(amTitle); amPanel.appendChild(amName);
+        var missingStores = STORES.length - reported;
+        if (aTotal > 0) {
+          var amR = calc(aTotal, aOntime);
+          var amTop = document.createElement("div"); amTop.className = "am-top";
+          var amPct = document.createElement("div");
+          amPct.className = "am-pct " + (amR.pass ? "ok" : "bad");
+          amPct.textContent = fmtPct(amR.pct);
+          var amBadge = document.createElement("span");
+          amBadge.className = "am-badge " + (amR.pass ? "ok" : "bad");
+          amBadge.textContent = amR.pass ? "LULUS GERBANG 98%" : "BELUM LULUS GERBANG 98%";
+          amTop.appendChild(amPct); amTop.appendChild(amBadge);
+          amPanel.appendChild(amTop);
+          var amBar = document.createElement("div"); amBar.className = "am-bar";
+          var amFill = document.createElement("i");
+          amFill.style.width = Math.min(100, amR.pct) + "%";
+          if (amR.pass) amFill.className = "ok";
+          amBar.appendChild(amFill);
+          amPanel.appendChild(amBar);
+          var amStats = document.createElement("div"); amStats.className = "am-stats";
+          [
+            { v: String(aTotal), k: "Total order" },
+            { v: String(aOntime), k: "Ontime" },
+            { v: String(amR.late), k: "Late" },
+            { v: reported + " / " + STORES.length, k: "Toko input" }
+          ].forEach(function (s) {
+            var cell = document.createElement("div"); cell.className = "am-stat";
+            var v = document.createElement("div"); v.className = "v"; v.textContent = s.v;
+            var k = document.createElement("div"); k.className = "k"; k.textContent = s.k;
+            cell.appendChild(v); cell.appendChild(k);
+            amStats.appendChild(cell);
+          });
+          amPanel.appendChild(amStats);
+          var amNote = document.createElement("p"); amNote.className = "am-note";
+          if (missingStores > 0) {
+            amNote.innerHTML = "";
+            amNote.appendChild(document.createTextNode("Masih ada "));
+            var strong = document.createElement("strong");
+            strong.textContent = missingStores + " toko belum input";
+            amNote.appendChild(strong);
+            amNote.appendChild(document.createTextNode(" — posisi AM AUL bisa berubah setelah semua toko masuk."));
+          } else {
+            amNote.textContent = "Semua toko sudah input — ini posisi AM AUL hari ini.";
+          }
+          amPanel.appendChild(amNote);
+        } else {
+          var amEmpty = document.createElement("p"); amEmpty.className = "am-note";
+          amEmpty.textContent = "Belum ada toko yang input — posisi AM AUL belum bisa dihitung.";
+          amPanel.appendChild(amEmpty);
+        }
+        var strip = document.getElementById("area-strip");
+        strip.innerHTML = "";
+        var cells = [
+          { v: aTotal ? String(aTotal) : "–", k: "Total order area" },
+          { v: aTotal ? fmtPct((aOntime / aTotal) * 100) : "–", k: "% Ontime area" },
+          { v: reported + " / " + STORES.length, k: "Toko sudah input" },
+          { v: passed + " toko", k: "Lulus gerbang 98%" }
+        ];
+        cells.forEach(function (s) {
+          var cell = document.createElement("div");
+          cell.className = "stat-cell";
+          var v = document.createElement("div"); v.className = "v"; v.textContent = s.v;
+          var k = document.createElement("div"); k.className = "k"; k.textContent = s.k;
+          cell.appendChild(v); cell.appendChild(k);
+          strip.appendChild(cell);
+        });
+
+        // Blok per AC, lengkap dengan toko yang belum input
+        var wrap = document.getElementById("ac-blocks");
+        wrap.innerHTML = "";
+        AC_ORDER.forEach(function (ac) {
+          var stores = STORES.filter(function (s) { return s.ac === ac; });
+          var t = 0, o = 0, rep = 0;
+          stores.forEach(function (s) {
+            var e = entries.filter(function (x) { return x.code === s.code; })[0];
+            if (e) { t += e.total; o += e.ontime; rep++; }
+          });
+          var missing = stores.length - rep;
+          var block = document.createElement("div");
+          block.className = "ac-block" + (missing === stores.length ? " all-missing" : (missing > 0 ? " missing" : ""));
+          var head = document.createElement("div");
+          head.className = "ac-head";
+          var nm = document.createElement("span"); nm.className = "ac-name"; nm.textContent = AC_LABEL[ac];
+          var meta = document.createElement("span"); meta.className = "ac-meta";
+          var badge = document.createElement("span");
+          var r = null;
+          if (t > 0) {
+            r = calc(t, o);
+            meta.textContent = "Total " + t + " · Ontime " + o + " · Late " + r.late + " · " + rep + "/" + stores.length + " toko input";
+            badge.className = "mini-badge " + (r.pass ? "ok" : "bad");
+            badge.textContent = fmtPct(r.pct) + (r.pass ? " · LULUS" : " · BELUM LULUS");
+          } else {
+            meta.textContent = "Belum ada toko yang input (" + stores.length + " toko)";
+            badge.className = "mini-badge none";
+            badge.textContent = "BELUM INPUT";
+          }
+          var sp = document.createElement("span"); sp.className = "spacer";
+          head.appendChild(nm); head.appendChild(meta); head.appendChild(sp); head.appendChild(badge);
+          if (missing > 0) {
+            var pill = document.createElement("span");
+            pill.className = "miss-pill";
+            pill.textContent = missing + " TOKO BELUM INPUT";
+            head.appendChild(pill);
+          }
+          block.appendChild(head);
+          if (r) {
+            var bar = document.createElement("div"); bar.className = "bar";
+            var fill = document.createElement("i");
+            fill.style.width = Math.min(100, r.pct) + "%";
+            if (r.pass) fill.className = "ok";
+            bar.appendChild(fill);
+            block.appendChild(bar);
+          }
+          var ul = document.createElement("ul");
+          ul.className = "store-rows";
+          stores.forEach(function (s) {
+            var e = entries.filter(function (x) { return x.code === s.code; })[0];
+            var li = document.createElement("li");
+            li.className = "store-row" + (e ? "" : " pending");
+            var main = document.createElement("div"); main.className = "s-main";
+            var sn = document.createElement("div"); sn.className = "s-name"; sn.textContent = s.short + " · " + s.code;
+            var sd = document.createElement("div"); sd.className = "s-det";
+            main.appendChild(sn); main.appendChild(sd);
+            li.appendChild(main);
+            if (e) {
+              var rr = calc(e.total, e.ontime);
+              sd.textContent = "Total " + e.total + " · Ontime " + e.ontime + " · Late " + rr.late;
+              var pct = document.createElement("div");
+              pct.className = "s-pct " + (rr.pass ? "ok" : "bad");
+              pct.textContent = fmtPct(rr.pct);
+              var mb = document.createElement("span");
+              mb.className = "mini-badge " + (rr.pass ? "ok" : "bad");
+              mb.textContent = rr.pass ? "LULUS" : "BELUM LULUS";
+              li.appendChild(pct); li.appendChild(mb);
+            } else {
+              sd.textContent = "Belum ada angka masuk";
+              var mb2 = document.createElement("span");
+              mb2.className = "mini-badge none";
+              mb2.textContent = "BELUM INPUT";
+              li.appendChild(mb2);
+            }
+            ul.appendChild(li);
+          });
+          block.appendChild(ul);
+          wrap.appendChild(block);
+        });
+      }
+
+      function render() {
+        refreshCalc();
+        renderMonitor();
+        // Daftar isi laporan
+        elList.innerHTML = "";
+        elListEmpty.style.display = entries.length ? "none" : "block";
+        entries.forEach(function (e, idx) {
+          var r = calc(e.total, e.ontime);
+          var li = document.createElement("li");
+          li.className = "entry-item";
+          var main = document.createElement("div");
+          main.className = "entry-main";
+          var t = document.createElement("div");
+          t.className = "t";
+          t.textContent = e.short + " · " + AC_LABEL[e.ac];
+          var d = document.createElement("div");
+          d.className = "d";
+          d.textContent = "Total " + e.total + " · Ontime " + e.ontime + " · Late " + r.late + (r.pass ? " · LULUS" : " · BELUM LULUS");
+          main.appendChild(t); main.appendChild(d);
+          var pct = document.createElement("div");
+          pct.className = "entry-pct " + (r.pass ? "ok" : "bad");
+          pct.textContent = fmtPct(r.pct);
+          var del = document.createElement("button");
+          del.type = "button";
+          del.className = "entry-del";
+          del.setAttribute("aria-label", "Hapus " + e.short);
+          del.textContent = "×";
+          del.addEventListener("click", function () {
+            entries.splice(idx, 1);
+            render();
+          });
+          li.appendChild(main); li.appendChild(pct); li.appendChild(del);
+          elList.appendChild(li);
+        });
+        // Teks laporan + tombol WhatsApp
+        var rep = buildReport();
+        elReport.textContent = rep || "Belum ada data — tambahkan toko dulu di atas.";
+        elWa.href = rep
+          ? "https://api.whatsapp.com/send?text=" + encodeURIComponent(rep)
+          : "#";
+        elCopied.classList.remove("show");
+      }
+
+      document.getElementById("btn-add").addEventListener("click", function () {
+        var err = currentError();
+        if (err) {
+          elError.textContent = err;
+          elError.classList.add("show");
+          return;
+        }
+        elError.classList.remove("show");
+        var store = STORES.filter(function (s) { return s.code === elStore.value; })[0];
+        var total = parseNum(elTotal.value);
+        var ontime = parseNum(elOntime.value);
+        var existing = -1;
+        entries.forEach(function (e, i) { if (e.code === store.code) existing = i; });
+        var rec = { code: store.code, short: store.short, ac: store.ac, total: total, ontime: ontime };
+        if (existing >= 0) entries[existing] = rec; else entries.push(rec);
+        elTotal.value = "";
+        elOntime.value = "";
+        render();
+        elStore.focus();
+      });
+
+      document.getElementById("btn-copy").addEventListener("click", function () {
+        var rep = buildReport();
+        if (!rep) {
+          elError.textContent = "Tambahkan minimal satu toko dulu sebelum menyalin laporan.";
+          elError.classList.add("show");
+          elError.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+        function done() { elCopied.classList.add("show"); }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(rep).then(done, function () { fallbackCopy(rep); done(); });
+        } else {
+          fallbackCopy(rep); done();
+        }
+      });
+      function fallbackCopy(text) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) { /* abaikan */ }
+        document.body.removeChild(ta);
+      }
+
+      [elTotal, elOntime].forEach(function (el) {
+        el.addEventListener("input", function () { elError.classList.remove("show"); refreshCalc(); });
+      });
+      elStore.addEventListener("change", function () { elError.classList.remove("show"); });
+      elDate.addEventListener("change", render);
+
+      render();
+    </script>
+  </body>
+</html>
