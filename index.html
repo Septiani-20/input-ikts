@@ -182,6 +182,14 @@
         border-radius: 8px; padding: 8px 12px; cursor: pointer; min-height: 2.75rem;
       }
 
+      .mode-toggle { display: flex; gap: 8px; margin-bottom: 14px; }
+      .mode-btn {
+        font: inherit; font-size: .85rem; font-weight: 700;
+        background: var(--surface); color: var(--ink); border: 1.5px solid var(--line);
+        border-radius: 999px; padding: 8px 14px; cursor: pointer; min-height: 2.5rem;
+      }
+      .mode-btn.active { background: var(--ink); color: #ffffff; border-color: var(--ink); }
+
       .steps { margin: 0; padding-left: 20px; color: var(--ink-soft); font-size: .92rem; }
       .steps li { margin-bottom: 6px; }
       .steps li:last-child { margin-bottom: 0; }
@@ -338,6 +346,10 @@
       <section class="card" aria-labelledby="h-monitor">
         <h2 id="h-monitor">Monitor progress toko &amp; AC</h2>
         <p class="sub" id="monitor-sub">Progress semua toko SAPA Area AUL untuk tanggal yang dipilih.</p>
+        <div class="mode-toggle" role="group" aria-label="Tampilan monitor">
+          <button type="button" class="mode-btn active" id="mode-daily" aria-pressed="true">Harian</button>
+          <button type="button" class="mode-btn" id="mode-cum" aria-pressed="false">Kumulatif s.d. tgl ini</button>
+        </div>
         <div class="sync-bar" id="sync-bar">
           <span class="dot" aria-hidden="true"></span>
           <span class="sync-text" id="sync-text">Memuat data terbaru dari database…</span>
@@ -415,6 +427,8 @@
       // cadangan, lalu diganti data database begitu berhasil dimuat.
       var entries = copyEntries(FALLBACK_ENTRIES);
       var liveMode = false;              // true setelah data database berhasil dimuat
+      var monitorMode = "daily";         // "daily" = tanggal terpilih saja; "cum" = kumulatif tgl 1 s.d. tanggal terpilih
+      var apiRows = null;                // semua baris mentah dari database (semua tanggal); null = belum pernah berhasil dimuat
       var sessionByDate = {};            // salinan sesi per tanggal (untuk mode offline)
       sessionByDate[FALLBACK_DATE] = copyEntries(FALLBACK_ENTRIES);
 
@@ -524,6 +538,43 @@
         });
         return out;
       }
+      // Entries yang dipakai monitor: harian = entries tanggal terpilih;
+      // kumulatif = jumlah Total & Ontime semua tanggal dalam bulan yang sama,
+      // dari tgl 1 sampai tanggal terpilih.
+      function monitorEntries() {
+        if (monitorMode !== "cum") return entries;
+        var dateStr = currentDateStr();
+        var month = dateStr.slice(0, 7);
+        var sums = {};
+        function addRow(code, total, ontime) {
+          if (!sums[code]) sums[code] = { total: 0, ontime: 0 };
+          sums[code].total += total; sums[code].ontime += ontime;
+        }
+        if (apiRows) {
+          apiRows.forEach(function (row) {
+            if (!row || typeof row.tanggal !== "string") return;
+            if (row.tanggal.slice(0, 7) !== month || row.tanggal > dateStr) return;
+            var store = storeByCode(row.kode);
+            if (!store) return;
+            var total = parseNum(row.total), ontime = parseNum(row.ontime);
+            if (total === null || ontime === null) return;
+            addRow(store.code, total, ontime);
+          });
+        } else {
+          // Offline: gabungkan salinan sesi per tanggal + data cadangan.
+          Object.keys(sessionByDate).forEach(function (d) {
+            if (d.slice(0, 7) !== month || d > dateStr) return;
+            sessionByDate[d].forEach(function (e) { addRow(e.code, e.total, e.ontime); });
+          });
+        }
+        var out = [];
+        Object.keys(sums).forEach(function (code) {
+          var store = storeByCode(code);
+          if (!store) return;
+          out.push({ code: store.code, short: store.short, ac: store.ac, total: sums[code].total, ontime: sums[code].ontime });
+        });
+        return out;
+      }
       // Muat entries tanggal terpilih dari database. Berhasil: monitor memakai
       // data database. Gagal: tampilkan data tersimpan terakhir / data sesi ini.
       function loadFromApi() {
@@ -532,6 +583,7 @@
         return apiGet(API_URL).then(function (data) {
           if (!data || data.ok !== true || !Array.isArray(data.entries)) throw new Error("bad response");
           entries = mapApiEntries(data.entries, dateStr);
+          apiRows = data.entries;
           sessionByDate[dateStr] = copyEntries(entries);
           liveMode = true;
           var now = new Date();
@@ -643,13 +695,20 @@
 
       function renderMonitor() {
         var p = reportDateParts();
-        document.getElementById("monitor-sub").textContent =
-          "Progress semua toko SAPA Area AUL — " + p.day + " " + p.monthLong + " " + p.year +
-          ". Angka mengikuti isi laporan di atas: tambah atau ubah data, monitor ikut berubah.";
+        var mEntries = monitorEntries();
+        if (monitorMode === "cum") {
+          document.getElementById("monitor-sub").textContent =
+            "Kumulatif 1 " + p.monthLong + " s.d. " + p.day + " " + p.monthLong + " " + p.year +
+            " — total semua hari sampai tanggal yang dipilih. Patokan lulus tetap ontime ≥ 98%.";
+        } else {
+          document.getElementById("monitor-sub").textContent =
+            "Progress semua toko SAPA Area AUL — " + p.day + " " + p.monthLong + " " + p.year +
+            ". Angka mengikuti isi laporan di atas: tambah atau ubah data, monitor ikut berubah.";
+        }
 
         // Strip total area
         var aTotal = 0, aOntime = 0, reported = 0, passed = 0;
-        entries.forEach(function (e) {
+        mEntries.forEach(function (e) {
           aTotal += e.total; aOntime += e.ontime; reported++;
           if (calc(e.total, e.ontime).pass) passed++;
         });
@@ -733,7 +792,7 @@
           var stores = STORES.filter(function (s) { return s.ac === ac; });
           var t = 0, o = 0, rep = 0;
           stores.forEach(function (s) {
-            var e = entries.filter(function (x) { return x.code === s.code; })[0];
+            var e = mEntries.filter(function (x) { return x.code === s.code; })[0];
             if (e) { t += e.total; o += e.ontime; rep++; }
           });
           var missing = stores.length - rep;
@@ -775,7 +834,7 @@
           var ul = document.createElement("ul");
           ul.className = "store-rows";
           stores.forEach(function (s) {
-            var e = entries.filter(function (x) { return x.code === s.code; })[0];
+            var e = mEntries.filter(function (x) { return x.code === s.code; })[0];
             var li = document.createElement("li");
             li.className = "store-row" + (e ? "" : " pending");
             var main = document.createElement("div"); main.className = "s-main";
@@ -923,6 +982,16 @@
         setSaveStatus("", "");
         loadFromApi();
       });
+      function setMonitorMode(mode) {
+        monitorMode = mode;
+        document.getElementById("mode-daily").className = "mode-btn" + (mode === "daily" ? " active" : "");
+        document.getElementById("mode-cum").className = "mode-btn" + (mode === "cum" ? " active" : "");
+        document.getElementById("mode-daily").setAttribute("aria-pressed", mode === "daily" ? "true" : "false");
+        document.getElementById("mode-cum").setAttribute("aria-pressed", mode === "cum" ? "true" : "false");
+        renderMonitor();
+      }
+      document.getElementById("mode-daily").addEventListener("click", function () { setMonitorMode("daily"); });
+      document.getElementById("mode-cum").addEventListener("click", function () { setMonitorMode("cum"); });
       document.getElementById("btn-reload").addEventListener("click", function () {
         loadFromApi();
       });
